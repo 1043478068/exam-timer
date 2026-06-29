@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考场倒计时模拟器</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel-bg: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --success: #22c55e;
+    --warning: #f59e0b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 800px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Setup Panel */
+  .setup-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .setup-panel.hidden { display: none; }
+
+  .setup-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .setup-title::before { content: '⚙️'; font-size: 1.1rem; }
+
+  .form-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .form-group label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .form-group input[type="number"],
+  .form-group input[type="text"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .form-group input:focus { border-color: var(--accent); }
+
+  /* Time presets */
+  .time-presets {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .time-preset {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    color: var(--text);
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .time-preset:hover { border-color: var(--accent); color: var(--accent); }
+  .time-preset.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Audio trigger list */
+  .section-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .triggers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .trigger-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    flex-wrap: wrap;
+  }
+
+  .trigger-item input[type="number"] {
+    width: 80px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 0.875rem;
+    outline: none;
+  }
+
+  .trigger-item input[type="number"]:focus { border-color: var(--accent); }
+
+  .trigger-item input[type="file"] {
+    flex: 1;
+    min-width: 200px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .trigger-item input[type="file"]::file-selector-button {
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: #fff;
+    font-size: 0.8rem;
+    cursor: pointer;
+    margin-right: 8px;
+    transition: background 0.2s;
+  }
+
+  .trigger-item input[type="file"]::file-selector-button:hover { background: var(--accent-hover); }
+
+  .trigger-item label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .trigger-item select {
+    width: 70px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 6px;
+    color: var(--text);
+    font-size: 0.875rem;
+    outline: none;
+  }
+
+  .btn-icon {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 6px 10px;
+    font-size: 1rem;
+    transition: all 0.2s;
+    line-height: 1;
+  }
+
+  .btn-icon:hover { color: var(--danger); border-color: var(--danger); }
+
+  .btn {
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  /* Timer Display */
+  .timer-display {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .timer-display.hidden { display: none; }
+
+  .timer-display.warning { border-color: var(--warning); }
+  .timer-display.danger { border-color: var(--danger); animation: pulse-border 1s ease-in-out infinite; }
+
+  @keyframes pulse-border {
+    0%, 100% { border-color: var(--danger); }
+    50% { border-color: transparent; }
+  }
+
+  .subject-name {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+
+  .countdown {
+    font-size: 8rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .timer-display.warning .countdown { color: var(--warning); }
+  .timer-display.danger .countdown { color: var(--danger); }
+
+  .countdown-label {
+    font-size: 1rem;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+  }
+
+  .progress-bar-wrap {
+    width: 100%;
+    height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 1s linear;
+  }
+
+  .timer-display.warning .progress-bar { background: var(--warning); }
+  .timer-display.danger .progress-bar { background: var(--danger); }
+
+  .timer-controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Event log */
+  .event-log {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    max-height: 160px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .event-log.hidden { display: none; }
+
+  .event-log .log-entry {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .event-log .log-entry:last-child { border-bottom: none; }
+
+  .event-log .log-entry.audio-log { color: var(--accent); }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .countdown { font-size: 4.5rem; }
+    .setup-panel { padding: 20px; }
+    .timer-display { padding: 24px 16px; }
+    .form-row { flex-direction: column; }
+    .trigger-item { gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Setup Panel -->
+  <div class="setup-panel" id="setupPanel">
+    <div class="setup-title">考场倒计时设置</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>考试科目</label>
+        <input type="text" id="subjectInput" placeholder="例如：语文、数学、英语" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label>倒计时时长（分钟）</label>
+        <input type="number" id="minutesInput" min="1" max="180" value="60" step="1">
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label" style="margin-bottom:8px;">快速选择</div>
+      <div class="time-presets" id="timePresets">
+        <button class="time-preset" data-min="30">30 分钟</button>
+        <button class="time-preset active" data-min="60">60 分钟</button>
+        <button class="time-preset" data-min="90">90 分钟</button>
+        <button class="time-preset" data-min="120">120 分钟</button>
+        <button class="time-preset" data-min="150">150 分钟</button>
+        <button class="time-preset" data-min="180">180 分钟</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">
+        <span>🎵 考试播报设置（在指定剩余时间播放音频）</span>
+        <button class="btn btn-outline btn-sm" id="addTriggerBtn">+ 添加播报</button>
+      </div>
+      <div class="triggers-list" id="triggersList">
+        <!-- Dynamic trigger items -->
+      </div>
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;">
+        提示：设定"剩余 X 分钟"时播放音频文件，可设置重复播放次数
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="startBtn" style="font-size:1rem;padding:12px 40px;">
+        ▶ 开始倒计时
+      </button>
+    </div>
+  </div>
+
+  <!-- Timer Display -->
+  <div class="timer-display hidden" id="timerDisplay">
+    <div class="subject-name" id="displaySubject">考试</div>
+    <div class="countdown" id="countdown">60:00</div>
+    <div class="countdown-label">剩余时间</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar" style="width:100%;"></div>
+    </div>
+    <div class="timer-controls">
+      <button class="btn btn-outline" id="pauseBtn">⏸ 暂停</button>
+      <button class="btn btn-outline" id="stopAudioBtn" style="display:none;">🔇 停止播报</button>
+      <button class="btn btn-outline" id="resetBtn">↺ 重新设置</button>
+    </div>
+  </div>
+
+  <!-- Event Log -->
+  <div class="event-log hidden" id="eventLog"></div>
+</div>
+
+<script>
+(function() {
+  // DOM refs
+  const setupPanel = document.getElementById('setupPanel');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const displaySubject = document.getElementById('displaySubject');
+  const countdownEl = document.getElementById('countdown');
+  const progressBar = document.getElementById('progressBar');
+  const eventLog = document.getElementById('eventLog');
+  const minutesInput = document.getElementById('minutesInput');
+  const subjectInput = document.getElementById('subjectInput');
+  const triggersList = document.getElementById('triggersList');
+  const addTriggerBtn = document.getElementById('addTriggerBtn');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stopAudioBtn = document.getElementById('stopAudioBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const timePresets = document.getElementById('timePresets');
+
+  // State
+  let totalSeconds = 3600;
+  let remainingSeconds = 3600;
+  let prevRemainMin = 0;
+  let timerInterval = null;
+  let isPaused = false;
+  let triggers = [];
+  let triggerIdCounter = 0;
+  let firedTriggers = new Set();
+  let activeAudios = [];
+
+  // Add default triggers
+  function addTrigger(remainMin = 15, audioFile = null, playCount = 1) {
+    const id = ++triggerIdCounter;
+    triggers.push({ id, remainMin, audioFile, playCount, audioUrl: null });
+    renderTriggers();
+  }
+
+  function removeTrigger(id) {
+    const t = triggers.find(t => t.id === id);
+    if (t && t.audioUrl) URL.revokeObjectURL(t.audioUrl);
+    triggers = triggers.filter(t => t.id !== id);
+    firedTriggers.delete(id);
+    renderTriggers();
+  }
+
+  function updateTriggerAudio(id, file) {
+    const t = triggers.find(t => t.id === id);
+    if (!t) return;
+    if (t.audioUrl) URL.revokeObjectURL(t.audioUrl);
+    t.audioFile = file;
+    t.audioUrl = file ? URL.createObjectURL(file) : null;
+  }
+
+  function renderTriggers() {
+    triggersList.innerHTML = triggers.map(t => `
+      <div class="trigger-item">
+        <label>剩余</label>
+        <input type="number" value="${t.remainMin}" min="1" max="180" step="1"
+          oninput="window.__updateTriggerMin(${t.id}, this.value)" style="width:70px;">
+        <label>分钟时播放</label>
+        <input type="file" accept="audio/*"
+          onchange="window.__updateTriggerAudio(${t.id}, this.files[0])">
+        <label>播放</label>
+        <select onchange="window.__updateTriggerCount(${t.id}, this.value)">
+          ${[1,2,3,4,5].map(n => `<option value="${n}" ${t.playCount === n ? 'selected' : ''}>${n}</option>`).join('')}
+        </select>
+        <label>次</label>
+        <button class="btn-icon" onclick="window.__removeTrigger(${t.id})" title="删除">✕</button>
+      </div>
+    `).join('');
+  }
+
+  // Expose to inline handlers
+  window.__updateTriggerMin = function(id, val) {
+    const t = triggers.find(t => t.id === id);
+    if (t) t.remainMin = Math.max(1, Math.min(180, parseInt(val) || 1));
+  };
+  window.__updateTriggerAudio = function(id, file) { updateTriggerAudio(id, file); };
+  window.__updateTriggerCount = function(id, val) {
+    const t = triggers.find(t => t.id === id);
+    if (t) t.playCount = parseInt(val);
+  };
+  window.__removeTrigger = function(id) { removeTrigger(id); };
+
+  // Time presets
+  timePresets.addEventListener('click', function(e) {
+    const btn = e.target.closest('.time-preset');
+    if (!btn) return;
+    const min = parseInt(btn.dataset.min);
+    minutesInput.value = min;
+    timePresets.querySelectorAll('.time-preset').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+
+  minutesInput.addEventListener('input', function() {
+    const val = parseInt(minutesInput.value);
+    timePresets.querySelectorAll('.time-preset').forEach(b => b.classList.remove('active'));
+    const match = timePresets.querySelector(`[data-min="${val}"]`);
+    if (match) match.classList.add('active');
+  });
+
+  // Add trigger button
+  addTriggerBtn.addEventListener('click', () => addTrigger(15, null, 1));
+
+  // Timer logic
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function addLog(msg, isAudio = false) {
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+    const div = document.createElement('div');
+    div.className = 'log-entry' + (isAudio ? ' audio-log' : '');
+    div.textContent = `[${time}] ${msg}`;
+    eventLog.prepend(div);
+    // Limit log entries
+    while (eventLog.children.length > 50) eventLog.lastChild.remove();
+  }
+
+  function stopAllAudio() {
+    for (const a of activeAudios) {
+      a.pause();
+      a.onended = null;
+    }
+    activeAudios = [];
+    stopAudioBtn.style.display = 'none';
+  }
+
+  function playAudio(url, count, triggerId) {
+    if (!url) return;
+    let plays = 0;
+    function doPlay() {
+      if (plays >= count) {
+        if (activeAudios.length === 0) stopAudioBtn.style.display = 'none';
+        return;
+      }
+      const audio = new Audio(url);
+      activeAudios.push(audio);
+      stopAudioBtn.style.display = 'inline-flex';
+      audio.play().catch(e => console.warn('Audio play failed:', e));
+      plays++;
+      audio.onended = () => {
+        activeAudios = activeAudios.filter(a => a !== audio);
+        if (plays < count) {
+          setTimeout(doPlay, 500);
+        } else if (activeAudios.length === 0) {
+          stopAudioBtn.style.display = 'none';
+        }
+      };
+    }
+    doPlay();
+    firedTriggers.add(triggerId);
+    const t = triggers.find(t => t.id === triggerId);
+    const label = t ? `剩余 ${t.remainMin} 分钟` : '';
+    addLog(`🔊 播放播报：${label}（共 ${count} 次）`, true);
+  }
+
+  function updateDisplay() {
+    countdownEl.textContent = formatTime(remainingSeconds);
+    const pct = totalSeconds > 0 ? (remainingSeconds / totalSeconds) * 100 : 0;
+    progressBar.style.width = pct + '%';
+
+    // Warning / danger states
+    timerDisplay.classList.remove('warning', 'danger');
+    if (remainingSeconds <= 60) {
+      timerDisplay.classList.add('danger');
+    } else if (remainingSeconds <= 300) {
+      timerDisplay.classList.add('warning');
+    }
+  }
+
+  function tick() {
+    if (remainingSeconds <= 0) {
+      stopTimer();
+      addLog('⏰ 考试时间到！');
+      countdownEl.textContent = '00:00';
+      progressBar.style.width = '0%';
+      timerDisplay.classList.add('danger');
+      return;
+    }
+
+    remainingSeconds--;
+    updateDisplay();
+    var displayMin = Math.floor(remainingSeconds / 60);
+
+    // Fire when display minute just changed (prev > current, matching what user sees)
+    if (prevRemainMin > displayMin) {
+      for (var i = 0; i < triggers.length; i++) {
+        var t = triggers[i];
+        if (Number(t.remainMin) === displayMin && !firedTriggers.has(t.id)) {
+          playAudio(t.audioUrl, t.playCount, t.id);
+        }
+      }
+    }
+    prevRemainMin = displayMin;
+  }
+
+  function startTimer() {
+    if (timerInterval) return;
+    isPaused = false;
+    pauseBtn.textContent = '⏸ 暂停';
+    timerInterval = setInterval(tick, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function pauseTimer() {
+    if (isPaused) {
+      startTimer();
+      pauseBtn.textContent = '⏸ 暂停';
+      addLog('▶ 继续计时');
+    } else {
+      stopTimer();
+      isPaused = true;
+      pauseBtn.textContent = '▶ 继续';
+      addLog('⏸ 暂停计时');
+    }
+  }
+
+  function resetAll() {
+    stopTimer();
+    stopAllAudio();
+    isPaused = false;
+    prevRemainMin = 0;
+    firedTriggers.clear();
+    setupPanel.classList.remove('hidden');
+    timerDisplay.classList.add('hidden');
+    eventLog.classList.add('hidden');
+    eventLog.innerHTML = '';
+    timerDisplay.classList.remove('warning', 'danger');
+  }
+
+  // Start button
+  startBtn.addEventListener('click', function() {
+    const minutes = parseInt(minutesInput.value) || 60;
+    if (minutes < 1 || minutes > 180) {
+      alert('请设置 1-180 分钟的倒计时时长');
+      return;
+    }
+    const subject = subjectInput.value.trim() || '考试';
+
+    totalSeconds = minutes * 60;
+    remainingSeconds = totalSeconds;
+    prevRemainMin = Math.floor(remainingSeconds / 60);
+    firedTriggers.clear();
+    stopAllAudio();
+
+    displaySubject.textContent = subject;
+    updateDisplay();
+
+    setupPanel.classList.add('hidden');
+    timerDisplay.classList.remove('hidden');
+    eventLog.classList.remove('hidden');
+    eventLog.innerHTML = '';
+
+    addLog(`🟢 开始计时：${subject}，${minutes} 分钟`);
+    addLog(`📋 已设置 ${triggers.filter(t => t.audioUrl).length} 个播报点`);
+
+    startTimer();
+  });
+
+  pauseBtn.addEventListener('click', pauseTimer);
+  stopAudioBtn.addEventListener('click', function() {
+    stopAllAudio();
+    addLog('🔇 手动停止播报');
+  });
+  resetBtn.addEventListener('click', resetAll);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    if (e.code === 'Space' && !timerDisplay.classList.contains('hidden')) {
+      e.preventDefault();
+      pauseTimer();
+    }
+  });
+
+  // Initialize
+  addTrigger(15, null, 1);
+  addTrigger(5, null, 1);
+  updateDisplay();
+})();
+</script>
+
+</body>
+</html>
